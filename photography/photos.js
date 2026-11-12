@@ -1,7 +1,7 @@
 // photos.js — curated street photography pool
 //
 // Four chapters, organised by emotional register and visual grammar.
-// The 3-day rotation draws from all 77 photos regardless of chapter.
+// The 3-day rotation draws from all 80 photos regardless of chapter.
 //
 // ── Chapter 1: Northern Light ──────────────────────────────────────────────
 //    Warsaw (2024), Berlin, London, Tallinn.
@@ -56,7 +56,6 @@ window.PHOTOS = [
   { thumb: 'assets/photography_assets/thumbs/DE-BERLIN3-24.jpg',      full: 'assets/photography_assets/DE-BERLIN3-24.jpg',      w: 2048, h: 3089, alt: 'Street scene, Berlin 2024',        caption: 'Berlin · 2024',         theme: 'northern-light' },
 
   // London · 2025
-  { thumb: 'assets/photography_assets/UK-LONDON-25.jpg',       full: 'assets/photography_assets/UK-LONDON-25.jpg',       w: 2048, h: 3089, alt: 'Street scene, London 2025',        caption: 'London · 2025',         theme: 'northern-light' },
   { thumb: 'assets/photography_assets/thumbs/UK-LONDON1-25.jpg',      full: 'assets/photography_assets/UK-LONDON1-25.jpg',      w: 2048, h: 3089, alt: 'Street scene, London 2025',        caption: 'London · 2025',         theme: 'northern-light' },
   { thumb: 'assets/photography_assets/thumbs/UK-LONDON2-25.jpg',      full: 'assets/photography_assets/UK-LONDON2-25.jpg',      w: 3089, h: 2048, alt: 'Street scene, London 2025',        caption: 'London · 2025',         theme: 'northern-light' },
   { thumb: 'assets/photography_assets/thumbs/UK-LONDON3-25.jpg',      full: 'assets/photography_assets/UK-LONDON3-25.jpg',      w: 3089, h: 2048, alt: 'Street scene, London 2025',        caption: 'London · 2025',         theme: 'northern-light' },
@@ -72,6 +71,9 @@ window.PHOTOS = [
   { thumb: 'assets/photography_assets/thumbs/UK-LONDON13-25.jpg',     full: 'assets/photography_assets/UK-LONDON13-25.jpg',     w: 2048, h: 3089, alt: 'Street scene, London 2025',        caption: 'London · 2025',         theme: 'northern-light' },
   { thumb: 'assets/photography_assets/thumbs/UK-LONDON14-25.jpg',     full: 'assets/photography_assets/UK-LONDON14-25.jpg',     w: 2048, h: 3089, alt: 'Street scene, London 2025',        caption: 'London · 2025',         theme: 'northern-light' },
   { thumb: 'assets/photography_assets/thumbs/UK-LONDON15-25.jpg',     full: 'assets/photography_assets/UK-LONDON15-25.jpg',     w: 3089, h: 2048, alt: 'Street scene, London 2025',        caption: 'London · 2025',         theme: 'northern-light' },
+  { thumb: 'assets/photography_assets/thumbs/UK-LONDON16-25.jpg',     full: 'assets/photography_assets/UK-LONDON16-25.jpg',     w: 2048, h: 3089, alt: 'Street scene, London 2025',        caption: 'London · 2025',         theme: 'northern-light' },
+  { thumb: 'assets/photography_assets/thumbs/UK-LONDON17-25.jpg',     full: 'assets/photography_assets/UK-LONDON17-25.jpg',     w: 3089, h: 2048, alt: 'Street scene, London 2025',        caption: 'London · 2025',         theme: 'northern-light' },
+  { thumb: 'assets/photography_assets/thumbs/UK-LONDON18-25.jpg',     full: 'assets/photography_assets/UK-LONDON18-25.jpg',     w: 3089, h: 2048, alt: 'Street scene, London 2025',        caption: 'London · 2025',         theme: 'northern-light' },
 
   // Tallinn · 2024
   { thumb: 'assets/photography_assets/thumbs/EE-TALLINN-24.jpg',      full: 'assets/photography_assets/EE-TALLINN-24.jpg',      w: 2048, h: 1358, alt: 'Street scene, Tallinn 2024',       caption: 'Tallinn · 2024',        theme: 'northern-light' },
@@ -150,6 +152,7 @@ window.PHOTOS = [
 
   // In Transit
   { thumb: 'assets/photography_assets/thumbs/PLANE1-24.jpg',          full: 'assets/photography_assets/PLANE1-24.jpg',          w: 3089, h: 2048, alt: 'In transit, 2024',                 caption: 'In Transit · 2024',     theme: 'here' },
-  { thumb: 'assets/photography_assets/thumbs/PLANE2-25.jpg',          full: 'assets/photography_assets/PLANE2-25.jpg',          w: 3089, h: 2048, alt: 'In transit, 2025',                 caption: 'In Transit · 2025',     theme: 'here' }
+  { thumb: 'assets/photography_assets/thumbs/PLANE2-25.jpg',          full: 'assets/photography_assets/PLANE2-25.jpg',          w: 3089, h: 2048, alt: 'In transit, 2025',                 caption: 'In Transit · 2025',     theme: 'here' },
+  { thumb: 'assets/photography_assets/thumbs/PLANE3-25.jpg',          full: 'assets/photography_assets/PLANE3-25.jpg',          w: 3089, h: 2048, alt: 'In transit, 2025',                 caption: 'In Transit · 2025',     theme: 'here' }
 
 ];
