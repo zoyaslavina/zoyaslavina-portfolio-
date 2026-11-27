@@ -156,13 +156,17 @@
       bar.style.setProperty('--row', row);
       rowCount = Math.max(rowCount, row + 1);
     });
-    years.closest('.timeline').style.setProperty('--timeline-rows', rowCount);
+    const timeline = years.closest('.timeline');
+    timeline.style.setProperty('--timeline-rows', rowCount);
 
     const today = new Date();
     const currentYear = today.getUTCFullYear();
     const firstYear = Math.min(...Array.from(bars, function(bar) {
       return new Date(bar.dataset.startDate).getUTCFullYear();
     }));
+    // Add horizontal space as years accumulate, keeping short-event labels
+    // readable beside their intervals instead of squeezing the shared rows.
+    timeline.style.setProperty('--timeline-min-width', ((currentYear + 1 - firstYear) * 220 + 40) + 'px');
     // Calendar boundaries keep January labels and event dates on the same scale.
     // Keep the full history visible as the current year advances.
     const oldest = Date.UTC(firstYear, 0, 1);

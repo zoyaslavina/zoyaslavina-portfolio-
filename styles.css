@@ -692,7 +692,7 @@ body.mode-photography .photo-nav-info {
 
 .timeline {
   position: relative;
-  min-width: 1800px;
+  min-width: var(--timeline-min-width, 1800px);
   display: flex;
   flex-direction: column;
   justify-content: flex-start;
@@ -1034,7 +1034,7 @@ body.mode-photography .photo-nav-info {
   }
 
   .timeline {
-    min-width: 1000px;
+    min-width: var(--timeline-min-width, 1000px);
   }
 
   /* Keep JKU's left label clear of Stratyfy while sharing the teaching row. */
