@@ -6,6 +6,11 @@
 (function() {
   'use strict';
 
+  function updateCopyrightYear() {
+    const year = document.getElementById('copyright-year');
+    if (year) year.textContent = new Date().getFullYear();
+  }
+
   // ===== Bio Toggle =====
   function initBioToggle() {
     const toggle = document.getElementById('bio-toggle');
@@ -140,27 +145,67 @@
 
   // ===== Dynamic Timeline Positioning =====
   function initDynamicTimeline() {
-    var MS_PER_YEAR = 365.25 * 24 * 60 * 60 * 1000;
-    var today = new Date();
+    const years = document.querySelector('.timeline-years');
+    const bars = document.querySelectorAll('.duration-bar[data-start-date]');
+    if (!years || !bars.length) return;
 
-    // Update year markers to always reflect the current year range
-    var yearMarkers = document.querySelectorAll('.year-marker');
-    var currentYear = today.getFullYear();
-    yearMarkers.forEach(function(marker, i) {
-      marker.textContent = currentYear - i;
+    // Size the track to its rows so concurrent roles can have separate labels.
+    let rowCount = 0;
+    bars.forEach(function(bar) {
+      const row = Number(bar.dataset.row);
+      bar.style.setProperty('--row', row);
+      rowCount = Math.max(rowCount, row + 1);
+    });
+    years.closest('.timeline').style.setProperty('--timeline-rows', rowCount);
+
+    const today = new Date();
+    const currentYear = today.getUTCFullYear();
+    const firstYear = Math.min(...Array.from(bars, function(bar) {
+      return new Date(bar.dataset.startDate).getUTCFullYear();
+    }));
+    // Calendar boundaries keep January labels and event dates on the same scale.
+    // Keep the full history visible as the current year advances.
+    const oldest = Date.UTC(firstYear, 0, 1);
+    const newest = Date.UTC(currentYear + 1, 0, 1);
+    const position = function(date) {
+      return 100 * (newest - date) / (newest - oldest);
+    };
+
+    years.replaceChildren();
+    for (let year = currentYear + 1; year >= firstYear; year--) {
+      const marker = document.createElement('span');
+      marker.className = 'year-marker';
+      marker.textContent = year;
+      marker.style.left = position(Date.UTC(year, 0, 1)) + '%';
+      years.appendChild(marker);
+    }
+
+    const ranges = new Map();
+    bars.forEach(function(bar) {
+      const start = new Date(bar.dataset.startDate);
+      const end = bar.dataset.endDate ? new Date(bar.dataset.endDate) : today;
+      // Recorded end dates are inclusive: Jan–Feb ends at the March boundary.
+      if (bar.dataset.endDate) end.setUTCDate(end.getUTCDate() + 1);
+      const left = position(end);
+      const right = position(start);
+      bar.style.setProperty('--bar-left', left + '%');
+      bar.style.setProperty('--bar-width', (right - left) + '%');
+      ranges.set(bar.dataset.id, { bar, left, right });
     });
 
-    // Calculate and inject --start / --end for each bar
-    document.querySelectorAll('.duration-bar[data-start-date]').forEach(function(bar) {
-      var startDate = new Date(bar.dataset.startDate);
-      var isOngoing = !bar.dataset.endDate;
-      var endDate = isOngoing ? today : new Date(bar.dataset.endDate);
+    bars.forEach(function(bar) {
+      const previous = ranges.get(bar.dataset.follows);
+      const current = ranges.get(bar.dataset.id);
+      if (!previous || bar.dataset.datePrecision !== 'month' ||
+          previous.bar.dataset.datePrecision !== 'month' || previous.left >= current.right) return;
 
-      var startVal = Math.max(0, (today - endDate) / MS_PER_YEAR);
-      var endVal = (today - startDate) / MS_PER_YEAR;
-
-      bar.style.setProperty('--start', startVal.toFixed(4));
-      bar.style.setProperty('--end', endVal.toFixed(4));
+      // A confirmed sequence can share a reported month without overlapping in
+      // reality. Split that uncertain month visually, leaving an 8px break.
+      // This is a display boundary, not an inferred day of employment.
+      const boundary = (previous.left + current.right) / 2;
+      bar.style.setProperty('--bar-width', 'calc(' + (boundary - current.left) + '% - 4px)');
+      previous.bar.style.setProperty('--bar-left', 'calc(' + boundary + '% + 4px)');
+      previous.bar.style.setProperty('--bar-width', 'calc(' + (previous.right - boundary) + '% - 4px)');
     });
   }
 
@@ -171,37 +216,64 @@
 
     if (!bars.length) return;
 
+    const popups = new Map();
+    bars.forEach(function(bar) {
+      const popup = bar.querySelector('.timeline-popup');
+      if (!popup) return;
+      popup.id = 'timeline-popup-' + bar.dataset.id;
+      bar.setAttribute('aria-controls', popup.id);
+      popups.set(bar, popup);
+    });
+
+    function closePopup(bar) {
+      bar.classList.remove('active');
+      bar.setAttribute('aria-expanded', 'false');
+      const popup = popups.get(bar);
+      if (popup) {
+        popup.classList.remove('is-open');
+        if (popup.parentElement !== bar) bar.appendChild(popup);
+      }
+    }
+
     // Function to position popup within bounds
     function positionPopup(bar) {
-      const popup = bar.querySelector('.timeline-popup');
+      const popup = popups.get(bar);
       if (!popup || !wrapper) return;
 
-      // Reset all alignment classes
-      popup.classList.remove('align-left', 'align-right', 'align-top');
+      popup.style.removeProperty('max-height');
 
-      // Get dimensions after a brief delay to ensure popup is visible
+      // Measure the rendered card, including responsive widths and wrapped text.
       requestAnimationFrame(function() {
+        if (!bar.classList.contains('active')) return;
         const barRect = bar.getBoundingClientRect();
         const wrapperRect = wrapper.getBoundingClientRect();
-        const popupWidth = 280; // popup width from CSS
-        const popupHeight = 200; // approximate popup height
-
-        // Check horizontal overflow
+        const labelRect = bar.querySelector('.bar-label')?.getBoundingClientRect() || barRect;
+        const nav = document.querySelector('.nav');
+        const topBound = nav ? nav.getBoundingClientRect().bottom + 10 : 10;
+        const bottomBound = window.innerHeight - 10;
+        if (barRect.bottom <= topBound || barRect.top >= bottomBound ||
+            Math.max(barRect.right, labelRect.right) <= Math.max(0, wrapperRect.left) ||
+            Math.min(barRect.left, labelRect.left) >= Math.min(window.innerWidth, wrapperRect.right)) {
+          closePopup(bar);
+          return;
+        }
+        const popupWidth = popup.offsetWidth;
+        const popupHeight = popup.offsetHeight;
+        const gap = 15;
+        const leftBound = Math.max(wrapperRect.left + 10, 16);
+        const rightBound = Math.min(wrapperRect.right - 10, document.documentElement.clientWidth - 16);
         const barCenter = barRect.left + (barRect.width / 2);
-        const popupLeft = barCenter - (popupWidth / 2);
-        const popupRight = barCenter + (popupWidth / 2);
+        const popupLeft = Math.max(leftBound, Math.min(barCenter - popupWidth / 2, rightBound - popupWidth));
+        popup.style.left = popupLeft + 'px';
 
-        if (popupLeft < wrapperRect.left + 10) {
-          popup.classList.add('align-left');
-        } else if (popupRight > wrapperRect.right - 10) {
-          popup.classList.add('align-right');
-        }
-
-        // Check vertical overflow - if popup would go below wrapper, open upward
-        const spaceBelow = wrapperRect.bottom - barRect.bottom;
-        if (spaceBelow < popupHeight + 30) {
-          popup.classList.add('align-top');
-        }
+        const spaceBelow = Math.max(0, bottomBound - barRect.bottom - gap);
+        const spaceAbove = Math.max(0, barRect.top - topBound - gap);
+        const openAbove = spaceBelow < popupHeight && spaceAbove > spaceBelow;
+        const availableHeight = openAbove ? spaceAbove : spaceBelow;
+        popup.style.maxHeight = Math.min(bottomBound - topBound, Math.max(120, availableHeight)) + 'px';
+        const displayedHeight = popup.offsetHeight;
+        const targetTop = openAbove ? barRect.top - gap - displayedHeight : barRect.bottom + gap;
+        popup.style.top = Math.max(topBound, Math.min(targetTop, bottomBound - displayedHeight)) + 'px';
       });
     }
 
@@ -209,117 +281,92 @@
     bars.forEach(function(bar) {
       bar.addEventListener('click', function(e) {
         e.stopPropagation();
+        if (e.target.closest('.timeline-popup')) return;
         const isActive = this.classList.contains('active');
 
-        // Close all other popups and reset their alignment
-        bars.forEach(function(b) {
-          b.classList.remove('active');
-          b.setAttribute('aria-expanded', 'false');
-          var popup = b.querySelector('.timeline-popup');
-          if (popup) {
-            popup.classList.remove('align-left', 'align-right', 'align-top');
-          }
-        });
+        bars.forEach(closePopup);
 
         // Toggle this one
         if (!isActive) {
+          this.getAnimations().forEach(function(animation) { animation.cancel(); });
           this.classList.add('active');
           this.setAttribute('aria-expanded', 'true');
+          // Float above the page instead of reserving blank scroll-container
+          // space. Moving to body also escapes clipping and animated ancestors.
+          const popup = popups.get(this);
+          document.body.appendChild(popup);
+          popup.classList.add('is-open');
           positionPopup(this);
         }
       });
 
       // Keyboard support
       bar.addEventListener('keydown', function(e) {
+        if (e.target !== this) return;
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
           this.click();
-        }
-        if (e.key === 'Escape') {
-          this.classList.remove('active');
-          this.setAttribute('aria-expanded', 'false');
+          if (this.classList.contains('active')) {
+            requestAnimationFrame(() => popups.get(this).querySelector('.popup-close').focus({ preventScroll: true }));
+          }
         }
       });
     });
 
     // Close button handler
-    const closeButtons = document.querySelectorAll('.popup-close');
-    closeButtons.forEach(function(btn) {
-      btn.addEventListener('click', function(e) {
+    popups.forEach(function(popup, bar) {
+      popup.querySelector('.popup-close').addEventListener('click', function(e) {
         e.stopPropagation();
-        const bar = this.closest('.duration-bar');
-        if (bar) {
-          bar.classList.remove('active');
-          bar.setAttribute('aria-expanded', 'false');
-          var popup = bar.querySelector('.timeline-popup');
-          if (popup) {
-            popup.classList.remove('align-left', 'align-right', 'align-top');
-          }
-        }
+        closePopup(bar);
+        bar.focus({ preventScroll: true });
       });
     });
 
     // Close on click outside
     document.addEventListener('click', function(e) {
-      if (!e.target.closest('.duration-bar')) {
-        bars.forEach(function(bar) {
-          bar.classList.remove('active');
-          bar.setAttribute('aria-expanded', 'false');
-          var popup = bar.querySelector('.timeline-popup');
-          if (popup) {
-            popup.classList.remove('align-left', 'align-right', 'align-top');
-          }
-        });
-      }
+      if (!e.target.closest('.duration-bar, .timeline-popup')) bars.forEach(closePopup);
     });
 
     // Close on Escape key
     document.addEventListener('keydown', function(e) {
       if (e.key === 'Escape') {
-        bars.forEach(function(bar) {
-          bar.classList.remove('active');
-          bar.setAttribute('aria-expanded', 'false');
-          var popup = bar.querySelector('.timeline-popup');
-          if (popup) {
-            popup.classList.remove('align-left', 'align-right', 'align-top');
-          }
-        });
+        const activeBar = document.querySelector('.duration-bar.active');
+        bars.forEach(closePopup);
+        if (activeBar) activeBar.focus({ preventScroll: true });
       }
     });
 
-    // Reposition popup on scroll
-    if (wrapper) {
-      wrapper.addEventListener('scroll', function() {
-        var activeBar = document.querySelector('.duration-bar.active');
-        if (activeBar) {
-          positionPopup(activeBar);
-        }
-      });
+    function repositionActivePopup() {
+      const activeBar = document.querySelector('.duration-bar.active');
+      if (activeBar) positionPopup(activeBar);
     }
+
+    // Keep cards within the visible bounds after scrolling, resizing or font loading.
+    if (wrapper) {
+      wrapper.addEventListener('scroll', repositionActivePopup, { passive: true });
+    }
+    window.addEventListener('resize', repositionActivePopup);
+    window.addEventListener('scroll', repositionActivePopup, { passive: true });
+    if (document.fonts) document.fonts.ready.then(repositionActivePopup);
   }
 
   // ===== Timeline Bar Staggered Animation =====
   function initTimelineAnimation() {
     const bars = document.querySelectorAll('.duration-bar');
 
-    if (!bars.length || !('IntersectionObserver' in window)) return;
-
-    // Add initial state - use translateX instead of scaleX to avoid distorting content
-    bars.forEach(function(bar) {
-      bar.style.opacity = '0';
-      bar.style.transform = 'translateX(-20px)';
-      bar.style.transition = 'opacity 0.4s ease, transform 0.5s ease';
-    });
+    if (!bars.length || !('IntersectionObserver' in window) || !Element.prototype.animate) return;
 
     const timelineObserver = new IntersectionObserver(function(entries) {
       entries.forEach(function(entry) {
         if (entry.isIntersecting) {
           const bars = entry.target.querySelectorAll('.duration-bar');
           bars.forEach(function(bar, index) {
-            setTimeout(function() {
-              bar.style.opacity = '0.9';
-              bar.style.transform = 'translateX(0)';
-            }, index * 80);
+            // The animation releases opacity/transform when finished, so an open
+            // popup never inherits a persistent translucent parent.
+            bar.animate([
+              { opacity: 0, transform: 'translateX(-20px)' },
+              { opacity: 1, transform: 'translateX(0)' }
+            ], { duration: 500, delay: index * 80, easing: 'ease', fill: 'backwards' });
           });
           timelineObserver.unobserve(entry.target);
         }
@@ -639,6 +686,7 @@
   }
 
   function init() {
+    updateCopyrightYear();
     updateNavHeight();
 
     if (window.ResizeObserver) {

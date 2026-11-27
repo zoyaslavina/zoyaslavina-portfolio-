@@ -648,7 +648,7 @@ body.mode-photography .photo-nav-info {
   overflow-x: auto;
   overflow-y: visible;
   cursor: grab;
-  padding-bottom: 180px; /* Room for downward popups from rows 0-2 */
+  padding-bottom: 1rem;
   margin: 0 -1.5rem;
   padding-left: 1.5rem;
   padding-right: 1.5rem;
@@ -702,27 +702,42 @@ body.mode-photography .photo-nav-info {
 /* Timeline track with years - centered */
 .timeline-track {
   position: relative;
-  height: 340px; /* Fits 4 rows: 45px offset + 290px bars + 5px margin */
+  height: calc(var(--timeline-rows, 4) * 75px + 40px);
   margin: 0;
 }
 
 .timeline-years {
-  display: flex;
-  justify-content: space-between;
-  padding: 0 20px;
   position: absolute;
   top: 0;
-  left: 0;
-  right: 0;
+  left: 20px;
+  right: 20px;
 }
 
 .year-marker {
+  position: absolute;
+  transform: translateX(-50%);
   color: var(--text-secondary);
   font-size: 0.875rem;
   font-weight: 500;
   width: 60px;
   text-align: center;
 }
+
+.year-marker:first-child { transform: none; text-align: left; }
+.year-marker:last-child { transform: translateX(-100%); text-align: right; }
+
+.year-marker::after {
+  content: '';
+  position: absolute;
+  top: 26px;
+  left: 50%;
+  width: 1px;
+  height: 10px;
+  background: var(--accent);
+}
+
+.year-marker:first-child::after { left: 0; }
+.year-marker:last-child::after { left: 100%; }
 
 .timeline-line {
   position: absolute;
@@ -740,37 +755,31 @@ body.mode-photography .photo-nav-info {
   top: 45px;
   left: 20px;
   right: 20px;
-  height: 290px;
+  height: calc(var(--timeline-rows, 4) * 75px - 10px);
 }
 
 /* Duration bars - clickable with embedded content */
 .duration-bar {
   position: absolute;
+  top: calc(var(--row, 0) * 75px);
   height: 65px;
   background: linear-gradient(90deg, var(--accent), var(--accent-soft));
   border-radius: 8px;
-  opacity: 0.9;
+  opacity: 1;
   cursor: pointer;
-  transition: opacity var(--transition-fast), transform var(--transition-fast), box-shadow var(--transition-fast);
-  /* Calculate position: each year = ~14.28% of width (100% / 7 years) */
-  left: calc(var(--start) * 14.28%);
-  width: calc((var(--end) - var(--start)) * 14.28%);
-  min-width: 80px;
+  transition: box-shadow var(--transition-fast);
+  left: var(--bar-left);
+  width: var(--bar-width);
+  min-width: 0;
   padding: 8px 12px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
 }
 
-.duration-bar[data-row="0"] { top: 0; }
-.duration-bar[data-row="1"] { top: 75px; }
-.duration-bar[data-row="2"] { top: 150px; }
-.duration-bar[data-row="3"] { top: 225px; }
-
 .duration-bar:hover,
 .duration-bar:focus {
   opacity: 1;
-  transform: scale(1.02);
   box-shadow: 0 0 15px var(--accent);
   outline: none;
 }
@@ -783,7 +792,7 @@ body.mode-photography .photo-nav-info {
 
 /* Bar title - inline content */
 .bar-title {
-  font-size: 0.8rem;
+  font-size: 0.875rem;
   font-weight: 600;
   color: var(--bg-dark);
   white-space: nowrap;
@@ -801,7 +810,9 @@ body.mode-photography .photo-nav-info {
 }
 
 .bar-tags .tag {
-  font-size: 0.65rem;
+  font-size: 0.75rem;
+  font-weight: 400;
+  line-height: 1.25;
   padding: 2px 6px;
   background: rgba(26, 26, 26, 0.3);
   color: var(--bg-dark);
@@ -816,28 +827,75 @@ body.mode-photography .photo-nav-info {
 .duration-bar.ongoing::after {
   content: '';
   position: absolute;
-  right: -12px;
+  left: -12px;
   top: 50%;
   transform: translateY(-50%);
   width: 0;
   height: 0;
-  border-left: 12px solid var(--accent-soft);
+  border-right: 12px solid var(--accent);
   border-top: 8px solid transparent;
   border-bottom: 8px solid transparent;
 }
 
 .duration-bar.short {
-  min-width: 180px;
+  padding: 0;
+  border-radius: 4px;
+}
+
+/* The interval stays to scale; its separate label supplies a readable target. */
+.duration-bar.short .bar-label {
+  position: absolute;
+  top: 0;
+  left: calc(100% + 12px);
+  height: 65px;
+  width: max-content;
+  padding: 7px 11px; /* Border included: align text with the filled bars. */
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  background: var(--bg-card);
+  border: 1px solid var(--accent-soft);
+  border-radius: 8px;
+}
+
+.duration-bar.short .bar-label::after {
+  content: '';
+  position: absolute;
+  right: 100%;
+  top: 50%;
+  width: 13px;
+  height: 1px;
+  background: var(--accent-soft);
+}
+
+.duration-bar.short[data-label-side="left"] .bar-label {
+  left: auto;
+  right: calc(100% + 12px);
+}
+
+.duration-bar.short[data-label-side="left"] .bar-label::after {
+  right: auto;
+  left: 100%;
+}
+
+.duration-bar.short .bar-label .bar-title,
+.duration-bar.short .bar-label .tag {
+  color: var(--text-primary);
+}
+
+.duration-bar.short .bar-label .bar-tags .tag {
+  background: rgba(124, 196, 245, 0.15);
 }
 
 /* Popup card that appears on click */
 .timeline-popup {
   display: none;
-  position: absolute;
-  top: calc(100% + 15px);
-  left: 50%;
-  transform: translateX(-50%);
+  position: fixed;
+  top: 0;
+  left: 0;
   width: 280px;
+  max-width: calc(100vw - 32px);
+  overflow-y: auto;
   background: var(--bg-card);
   padding: 1.25rem;
   border-radius: 8px;
@@ -847,146 +905,13 @@ body.mode-photography .photo-nav-info {
   animation: popupFadeIn 0.2s ease;
 }
 
-.duration-bar.active .timeline-popup {
+.timeline-popup.is-open {
   display: block;
 }
 
 @keyframes popupFadeIn {
-  from {
-    opacity: 0;
-    transform: translateX(-50%) translateY(-10px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(-50%) translateY(0);
-  }
-}
-
-/* Popup alignment classes for edge cases */
-.timeline-popup.align-left {
-  left: 0;
-  transform: translateX(0);
-  animation: popupFadeInLeft 0.2s ease;
-}
-
-.timeline-popup.align-right {
-  left: auto;
-  right: 0;
-  transform: translateX(0);
-  animation: popupFadeInRight 0.2s ease;
-}
-
-@keyframes popupFadeInLeft {
-  from {
-    opacity: 0;
-    transform: translateX(0) translateY(-10px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0) translateY(0);
-  }
-}
-
-@keyframes popupFadeInRight {
-  from {
-    opacity: 0;
-    transform: translateX(0) translateY(-10px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0) translateY(0);
-  }
-}
-
-/* Popup arrow */
-.timeline-popup::before {
-  content: '';
-  position: absolute;
-  top: -8px;
-  left: 50%;
-  transform: translateX(-50%);
-  border-left: 8px solid transparent;
-  border-right: 8px solid transparent;
-  border-bottom: 8px solid var(--accent);
-}
-
-.timeline-popup::after {
-  content: '';
-  position: absolute;
-  top: -6px;
-  left: 50%;
-  transform: translateX(-50%);
-  border-left: 7px solid transparent;
-  border-right: 7px solid transparent;
-  border-bottom: 7px solid var(--bg-card);
-}
-
-/* Arrow positioning for aligned popups */
-.timeline-popup.align-left::before,
-.timeline-popup.align-left::after {
-  left: 30px;
-  transform: translateX(0);
-}
-
-.timeline-popup.align-right::before,
-.timeline-popup.align-right::after {
-  left: auto;
-  right: 30px;
-  transform: translateX(0);
-}
-
-/* Upward-opening popup for items near bottom */
-.timeline-popup.align-top {
-  top: auto;
-  bottom: calc(100% + 15px);
-  animation: popupFadeInTop 0.2s ease;
-}
-
-@keyframes popupFadeInTop {
-  from {
-    opacity: 0;
-    transform: translateX(-50%) translateY(10px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(-50%) translateY(0);
-  }
-}
-
-/* Flip arrow to point downward */
-.timeline-popup.align-top::before {
-  top: auto;
-  bottom: -8px;
-  border-bottom: none;
-  border-top: 8px solid var(--accent);
-}
-
-.timeline-popup.align-top::after {
-  top: auto;
-  bottom: -6px;
-  border-bottom: none;
-  border-top: 7px solid var(--bg-card);
-}
-
-/* Handle combined alignment classes */
-.timeline-popup.align-top.align-left {
-  transform: translateX(0);
-  animation: popupFadeInTopLeft 0.2s ease;
-}
-
-.timeline-popup.align-top.align-right {
-  transform: translateX(0);
-  animation: popupFadeInTopRight 0.2s ease;
-}
-
-@keyframes popupFadeInTopLeft {
-  from { opacity: 0; transform: translateX(0) translateY(10px); }
-  to { opacity: 1; transform: translateX(0) translateY(0); }
-}
-
-@keyframes popupFadeInTopRight {
-  from { opacity: 0; transform: translateX(0) translateY(10px); }
-  to { opacity: 1; transform: translateX(0) translateY(0); }
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
 /* Close button */
@@ -1018,7 +943,14 @@ body.mode-photography .photo-nav-info {
 
 .timeline-popup .timeline-title {
   margin: 0.5rem 0;
+  padding-right: 1rem;
   font-size: 1.1rem;
+}
+
+.timeline-description {
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+  margin-bottom: 1rem;
 }
 
 .timeline-popup .timeline-distinction {
@@ -1041,7 +973,7 @@ body.mode-photography .photo-nav-info {
 }
 
 .timeline-popup .tag {
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   padding: 0.2rem 0.5rem;
 }
 
@@ -1099,28 +1031,20 @@ body.mode-photography .photo-nav-info {
     margin: 0 -1rem;
     padding-left: 1rem;
     padding-right: 1rem;
-    padding-bottom: 180px; /* Room for downward popups from rows 0-2 */
   }
 
   .timeline {
-    min-width: 900px;
+    min-width: 1000px;
   }
 
-  .timeline-track {
-    height: 340px;
+  /* Keep JKU's left label clear of Stratyfy while sharing the teaching row. */
+  .duration-bar.short[data-id="jku"] .bar-label {
+    width: 124px;
+    padding: 7px 11px 3px;
   }
 
-  .duration-bars {
-    height: 290px;
-  }
-
-  .bar-title {
-    font-size: 0.7rem;
-  }
-
-  .bar-tags .tag {
-    font-size: 0.6rem;
-    padding: 1px 4px;
+  .duration-bar.short[data-id="jku"] .bar-tags .tag {
+    white-space: normal;
   }
 
   .timeline-popup {
@@ -1136,7 +1060,7 @@ body.mode-photography .photo-nav-info {
 /* ===== Card Grid ===== */
 .card-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
   gap: 1.5rem;
 }
 
@@ -1230,6 +1154,43 @@ body.mode-photography .photo-nav-info {
   display: flex;
   flex-direction: column;
   gap: 1.5rem;
+}
+
+.experience-toggle {
+  width: fit-content;
+  color: var(--accent);
+  font-size: 0.9rem;
+  font-weight: 500;
+  cursor: pointer;
+  list-style: none;
+  padding: 0.25rem 0;
+}
+
+.experience-toggle::-webkit-details-marker {
+  display: none;
+}
+
+.experience-toggle:hover {
+  text-decoration: underline;
+}
+
+.experience-toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+  border-radius: 2px;
+}
+
+.experience-show-less,
+.experience-more[open] .experience-show-more {
+  display: none;
+}
+
+.experience-more[open] .experience-show-less {
+  display: inline;
+}
+
+.experience-more[open] .experience-toggle {
+  margin-bottom: 1.5rem;
 }
 
 .experience-card {
