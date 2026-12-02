@@ -141,11 +141,13 @@
           particle.opacity * Math.pow(1 - progress, 1.5), 0);
       } else if (particle.fullScreen) {
         const seconds = age / 1000;
-        const spread = 1 - Math.pow(1 - Math.min(age / 650, 1), 3);
-        cursorShape(particle.x + (particle.targetX - particle.x) * spread,
-          particle.y + (particle.targetY - particle.y) * spread + 15 * seconds * seconds,
-          particle.size * (1 - 0.4 * progress), particle.angle + particle.spin * seconds,
-          particle.colour, 0.88 * Math.min(age / 70, 1) * Math.pow(1 - progress, 0.65), 2);
+        const travel = (1 - Math.exp(-particle.drag * seconds)) / particle.drag;
+        const falling = Math.max(0, seconds - 0.45);
+        const flutter = Math.sin(seconds * 2.7 + particle.phase) * 5 * Math.min(seconds, 1);
+        cursorShape(particle.x + particle.vx * travel + flutter,
+          particle.y + particle.vy * travel + 0.5 * particle.gravity * falling * falling,
+          particle.size * (1 - 0.28 * progress), particle.angle + particle.spin * seconds,
+          particle.colour, 0.88 * Math.min(age / 70, 1) * (1 - Math.pow(progress, 2.2)), 2);
       } else {
         const seconds = age / 1000;
         const travel = (1 - Math.exp(-4 * seconds)) / 4;
@@ -217,14 +219,20 @@
     if (!prepareCanvas()) return;
     const now = performance.now();
     const count = touch ? 80 : 120;
-    const columns = Math.ceil(Math.sqrt(count * width / height));
-    const rows = Math.ceil(count / columns);
+    const radiusX = Math.max(150, width * 0.46);
+    const radiusY = Math.max(180, height * 0.42);
     for (let i = 0; i < count; i++) {
+      // Radial velocities form an irregular oval, rather than a viewport-shaped
+      // grid. Air resistance slows the expansion before gravity takes over.
+      const direction = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.12;
+      const reach = 0.35 + Math.sqrt(Math.random()) * 0.65;
+      const drag = 1.7 + Math.random() * 0.5;
       addParticle({ x: x, y: y, born: now, fullScreen: true,
-        targetX: ((i % columns) + 0.2 + Math.random() * 0.6) * width / columns,
-        targetY: (Math.floor(i / columns) + 0.2 + Math.random() * 0.6) * height / rows,
-        life: 1300 + Math.random() * 350, size: 10 + Math.random() * 8,
-        angle: Math.random() * Math.PI * 2, spin: (Math.random() - 0.5) * 2.5,
+        vx: Math.cos(direction) * radiusX * reach * drag,
+        vy: Math.sin(direction) * radiusY * reach * drag - 60,
+        drag: drag, gravity: 65 + Math.random() * 35, phase: Math.random() * Math.PI * 2,
+        life: 2600 + Math.random() * 800, size: 10 + Math.random() * 8,
+        angle: direction + Math.PI / 4, spin: (Math.random() - 0.5) * 1.8,
         colour: colours[i % colours.length] });
     }
   }
