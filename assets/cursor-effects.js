@@ -106,8 +106,8 @@
       const age = Math.max(0, now - particle.born);
       const progress = age / particle.life;
       if (particle.trail) {
-        cursorShape(particle.x, particle.y, 14, 0, colours[0],
-          0.48 * Math.pow(1 - progress, 1.5), 0);
+        cursorShape(particle.x, particle.y, particle.size, 0, colours[0],
+          particle.opacity * Math.pow(1 - progress, 1.5), 0);
       } else {
         const seconds = age / 1000;
         const travel = (1 - Math.exp(-4 * seconds)) / 4;
@@ -121,19 +121,36 @@
     if (particles.length) frame = requestAnimationFrame(draw);
   }
 
+  function addTrailPoint(x, y, touch) {
+    if (reducedMotion.matches || document.hidden) return;
+    const now = performance.now();
+    if (lastTrail && (now - lastTrail.time < 16 ||
+        Math.hypot(x - lastTrail.x, y - lastTrail.y) < 3)) return;
+    lastTrail = { x: x, y: y, time: now };
+    addParticle({ x: x, y: y, born: now, life: touch ? 680 : 520, trail: true,
+      size: touch ? 17 : 14, opacity: touch ? 0.62 : 0.48 });
+  }
+
   document.addEventListener('pointermove', function (event) {
     if (press && press.id === event.pointerId &&
         Math.hypot(event.clientX - press.x, event.clientY - press.y) > 8) {
       press.moved = true;
     }
-    if (reducedMotion.matches || document.hidden || !finePointer.matches ||
-        event.pointerType !== 'mouse' || event.buttons || isEditable(event.target)) return;
-    const now = performance.now();
-    if (lastTrail && (now - lastTrail.time < 16 ||
-        Math.hypot(event.clientX - lastTrail.x, event.clientY - lastTrail.y) < 3)) return;
-    lastTrail = { x: event.clientX, y: event.clientY, time: now };
-    addParticle({ x: event.clientX, y: event.clientY, born: now, life: 520, trail: true });
+    const touch = event.pointerType === 'touch';
+    if (event.isPrimary === false || isEditable(event.target)) return;
+    if (!touch && (!finePointer.matches || event.pointerType !== 'mouse' || event.buttons)) return;
+    addTrailPoint(event.clientX, event.clientY, touch);
   }, { passive: true });
+
+  // Pointer events can be cancelled when native scrolling begins. Passive touch
+  // events keep the playful trail following the finger during that same scroll,
+  // without preventing scrolling or pinch zoom. Shared sampling avoids duplicates.
+  function onTouch(event) {
+    if (event.touches.length !== 1 || isEditable(event.target)) return;
+    addTrailPoint(event.touches[0].clientX, event.touches[0].clientY, true);
+  }
+  document.addEventListener('touchstart', onTouch, { passive: true });
+  document.addEventListener('touchmove', onTouch, { passive: true });
 
   document.addEventListener('pointerdown', function (event) {
     press = null;
@@ -168,7 +185,6 @@
   document.addEventListener('pointercancel', function () { press = null; }, { passive: true });
   document.addEventListener('scroll', function () {
     press = null;
-    lastTrail = null;
   }, { passive: true, capture: true });
   document.addEventListener('pointerout', function (event) {
     // Touch pointers exit after every tap; their burst must finish fading.
