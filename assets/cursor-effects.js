@@ -11,7 +11,13 @@
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const finePointer = window.matchMedia('(any-hover: hover) and (any-pointer: fine)');
   const colours = ['#7CC4F5', '#A8DAFF', '#5BA3D0'];
-  const maxParticles = 100;
+  const maxParticles = 180;
+  const effectsButton = document.getElementById('cursor-effects-toggle');
+  let explicitChoice = null;
+  try {
+    const stored = window.localStorage.getItem('zoya-cursor-effects');
+    if (stored === 'on' || stored === 'off') explicitChoice = stored === 'on';
+  } catch (error) { /* In-app browsers may disable storage. The switch still works. */ }
   let canvas = null;
   let context = null;
   let width = 0;
@@ -20,6 +26,28 @@
   let particles = [];
   let lastTrail = null;
   let press = null;
+  let touchPress = null;
+  let lastClick = -Infinity;
+  let clickChain = 0;
+  let lastFullBurst = -Infinity;
+
+  function enabled() {
+    return explicitChoice === null ? !reducedMotion.matches : explicitChoice;
+  }
+
+  function resetChain() {
+    lastClick = -Infinity;
+    clickChain = 0;
+  }
+
+  function updateControl() {
+    if (!effectsButton) return;
+    const on = enabled();
+    effectsButton.hidden = false;
+    effectsButton.setAttribute('aria-pressed', String(on));
+    effectsButton.setAttribute('aria-label', 'Turn cursor effects ' + (on ? 'off' : 'on'));
+    effectsButton.querySelector('.cursor-effects-label').textContent = 'Effects ' + (on ? 'on' : 'off');
+  }
 
   function resize() {
     if (!canvas) return;
@@ -53,6 +81,9 @@
     particles = [];
     lastTrail = null;
     press = null;
+    touchPress = null;
+    resetChain();
+    lastFullBurst = -Infinity;
     if (canvas) canvas.remove();
     canvas = null;
     context = null;
@@ -60,7 +91,7 @@
 
   function isEditable(target) {
     return target instanceof Element &&
-      (target.isContentEditable || target.closest('input, textarea, select'));
+      (target.isContentEditable || target.closest('input, textarea, select, #cursor-effects-toggle'));
   }
 
   function addParticle(particle) {
@@ -108,6 +139,13 @@
       if (particle.trail) {
         cursorShape(particle.x, particle.y, particle.size, 0, colours[0],
           particle.opacity * Math.pow(1 - progress, 1.5), 0);
+      } else if (particle.fullScreen) {
+        const seconds = age / 1000;
+        const spread = 1 - Math.pow(1 - Math.min(age / 650, 1), 3);
+        cursorShape(particle.x + (particle.targetX - particle.x) * spread,
+          particle.y + (particle.targetY - particle.y) * spread + 15 * seconds * seconds,
+          particle.size * (1 - 0.4 * progress), particle.angle + particle.spin * seconds,
+          particle.colour, 0.88 * Math.min(age / 70, 1) * Math.pow(1 - progress, 0.65), 2);
       } else {
         const seconds = age / 1000;
         const travel = (1 - Math.exp(-4 * seconds)) / 4;
@@ -122,7 +160,7 @@
   }
 
   function addTrailPoint(x, y, touch) {
-    if (reducedMotion.matches || document.hidden) return;
+    if (!enabled() || document.hidden) return;
     const now = performance.now();
     if (lastTrail && (now - lastTrail.time < 16 ||
         Math.hypot(x - lastTrail.x, y - lastTrail.y) < 3)) return;
@@ -147,14 +185,70 @@
   // without preventing scrolling or pinch zoom. Shared sampling avoids duplicates.
   function onTouch(event) {
     if (event.touches.length !== 1 || isEditable(event.target)) return;
+    if (touchPress && Math.hypot(event.touches[0].clientX - touchPress.x,
+        event.touches[0].clientY - touchPress.y) > 14) touchPress.moved = true;
     addTrailPoint(event.touches[0].clientX, event.touches[0].clientY, true);
   }
-  document.addEventListener('touchstart', onTouch, { passive: true });
-  document.addEventListener('touchmove', onTouch, { passive: true });
+  document.addEventListener('touchstart', function (event) {
+    touchPress = null;
+    if (!enabled() || event.touches.length !== 1 || isEditable(event.target)) return;
+    const touch = event.touches[0];
+    touchPress = { id: touch.identifier, x: touch.clientX, y: touch.clientY,
+      time: performance.now(), moved: false };
+    onTouch(event);
+  }, { passive: true, capture: true });
+  document.addEventListener('touchmove', onTouch, { passive: true, capture: true });
+
+  function smallBurst(x, y, touch, growing) {
+    const now = performance.now();
+    const count = Math.round((touch ? 7 : 11) * (growing ? 1.75 : 1));
+    for (let i = 0; i < count; i++) {
+      const angle = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.35;
+      const speed = (100 + Math.random() * 100) * (growing ? 1.8 : 1);
+      addParticle({ x: x, y: y, born: now,
+        life: 500 + Math.random() * 220, size: 7 + Math.random() * 4,
+        vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
+        angle: angle + Math.PI / 4, spin: (Math.random() - 0.5) * 1.8,
+        colour: colours[i % colours.length] });
+    }
+  }
+
+  function fullBurst(x, y, touch) {
+    if (!prepareCanvas()) return;
+    const now = performance.now();
+    const count = touch ? 80 : 120;
+    const columns = Math.ceil(Math.sqrt(count * width / height));
+    const rows = Math.ceil(count / columns);
+    for (let i = 0; i < count; i++) {
+      addParticle({ x: x, y: y, born: now, fullScreen: true,
+        targetX: ((i % columns) + 0.2 + Math.random() * 0.6) * width / columns,
+        targetY: (Math.floor(i / columns) + 0.2 + Math.random() * 0.6) * height / rows,
+        life: 1300 + Math.random() * 350, size: 10 + Math.random() * 8,
+        angle: Math.random() * Math.PI * 2, spin: (Math.random() - 0.5) * 2.5,
+        colour: colours[i % colours.length] });
+    }
+  }
+
+  function activateBurst(x, y, touch) {
+    if (!enabled() || document.hidden) return;
+    const now = performance.now();
+    clickChain = now - lastClick <= 420 ? clickChain + 1 : 1;
+    lastClick = now;
+    const fullScreen = clickChain >= 3 && now - lastFullBurst >= 1200;
+    const selection = window.getSelection();
+    if (selection && !selection.isCollapsed && !fullScreen) return;
+    if (fullScreen) {
+      lastFullBurst = now;
+      clickChain = 0;
+      fullBurst(x, y, touch);
+    } else {
+      smallBurst(x, y, touch, clickChain >= 2);
+    }
+  }
 
   document.addEventListener('pointerdown', function (event) {
     press = null;
-    if (reducedMotion.matches || document.hidden || event.button !== 0 ||
+    if (!enabled() || document.hidden || event.button !== 0 ||
         event.isPrimary === false || isEditable(event.target)) return;
     press = { id: event.pointerId, x: event.clientX, y: event.clientY,
       time: performance.now(), moved: false };
@@ -163,28 +257,34 @@
   document.addEventListener('pointerup', function (event) {
     const start = press;
     press = null;
+    // Touch Events cover in-app browsers without a complete Pointer Events API.
+    // Let touchend handle this gesture once, whichever event arrives first.
+    if (event.pointerType === 'touch' && touchPress) return;
     if (!start || start.id !== event.pointerId || start.moved ||
-        event.button !== 0 || reducedMotion.matches || document.hidden ||
+        event.button !== 0 || !enabled() || document.hidden ||
         isEditable(event.target) || performance.now() - start.time > 700 ||
         Math.hypot(event.clientX - start.x, event.clientY - start.y) > 8) return;
-    const selection = window.getSelection();
-    if (selection && !selection.isCollapsed) return;
-    const now = performance.now();
-    const count = event.pointerType === 'touch' ? 7 : 11;
-    for (let i = 0; i < count; i++) {
-      const angle = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.35;
-      const speed = 100 + Math.random() * 100;
-      addParticle({ x: event.clientX, y: event.clientY, born: now,
-        life: 500 + Math.random() * 220, size: 7 + Math.random() * 4,
-        vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
-        angle: angle + Math.PI / 4, spin: (Math.random() - 0.5) * 1.8,
-        colour: colours[i % colours.length] });
-    }
+    activateBurst(event.clientX, event.clientY, event.pointerType === 'touch');
   }, { passive: true, capture: true });
+
+  document.addEventListener('touchend', function (event) {
+    const start = touchPress;
+    touchPress = null;
+    press = null;
+    if (!start || start.moved || event.touches.length || isEditable(event.target) ||
+        performance.now() - start.time > 700) return;
+    const touch = Array.from(event.changedTouches).find(function (point) { return point.identifier === start.id; });
+    if (!touch || Math.hypot(touch.clientX - start.x, touch.clientY - start.y) > 14) return;
+    activateBurst(touch.clientX, touch.clientY, true);
+  }, { passive: true, capture: true });
+
+  document.addEventListener('touchcancel', function () { touchPress = null; press = null; resetChain(); }, { passive: true });
 
   document.addEventListener('pointercancel', function () { press = null; }, { passive: true });
   document.addEventListener('scroll', function () {
     press = null;
+    if (touchPress) touchPress.moved = true;
+    resetChain();
   }, { passive: true, capture: true });
   document.addEventListener('pointerout', function (event) {
     // Touch pointers exit after every tap; their burst must finish fading.
@@ -193,8 +293,24 @@
   document.addEventListener('visibilitychange', function () {
     if (document.hidden) clear();
   });
-  reducedMotion.addEventListener('change', clear);
-  finePointer.addEventListener('change', clear);
+  function preferenceChanged() { clear(); updateControl(); }
+  [reducedMotion, finePointer].forEach(function (query) {
+    if (query.addEventListener) query.addEventListener('change', preferenceChanged);
+    else if (query.addListener) query.addListener(preferenceChanged);
+  });
+  if (effectsButton) {
+    effectsButton.addEventListener('click', function () {
+      explicitChoice = !enabled();
+      try { window.localStorage.setItem('zoya-cursor-effects', explicitChoice ? 'on' : 'off'); } catch (error) {}
+      clear();
+      updateControl();
+      if (enabled()) {
+        const rect = effectsButton.getBoundingClientRect();
+        smallBurst(rect.left + rect.width / 2, rect.top + rect.height / 2, !finePointer.matches, false);
+      }
+    });
+    updateControl();
+  }
   window.addEventListener('resize', resize, { passive: true });
   window.addEventListener('blur', clear);
   window.addEventListener('pagehide', clear);
