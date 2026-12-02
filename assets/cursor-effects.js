@@ -171,7 +171,8 @@
     lastTrail = null;
   }, { passive: true, capture: true });
   document.addEventListener('pointerout', function (event) {
-    if (!event.relatedTarget) clear();
+    // Touch pointers exit after every tap; their burst must finish fading.
+    if (event.pointerType === 'mouse' && !event.relatedTarget) clear();
   }, { passive: true });
   document.addEventListener('visibilitychange', function () {
     if (document.hidden) clear();
